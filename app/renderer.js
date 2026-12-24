@@ -2235,6 +2235,13 @@ window.v68FileSelect=(e,path,index)=>{
  }
  el.statusDetails.textContent=selected.length?selected.length+' öğe seçili · '+fmtBytes(selected.reduce((n,f)=>n+(f.size||0),0)):files.length+' dosya · '+fmtBytes(files.reduce((n,f)=>n+(f.size||0),0));
 };
+// Excel file names are explicit, single-click open controls. Selection remains available on the rest of the row.
+const vxFileRowBase=renderFileRow;
+renderFileRow=function(f,i){
+ const html=vxFileRowBase(f,i);
+ if(!vx?.isExcel(f.name))return html;
+ return html.replace('<strong>'+esc(f.name)+'</strong>','<button type="button" class="vx-file-open" title="Veloria’da aç" onclick="event.stopPropagation();v68FileOpen('+js(f.nativePath)+')">'+esc(f.name)+'</button>');
+};
 const vxFolderBase=renderFolderView;
 renderFolderView=async function(id){
  await vxFolderBase(id);if(currentView.kind!=='folder'||currentView.id!==id)return;

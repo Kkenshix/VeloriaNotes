@@ -208,8 +208,9 @@ function workbookFixture(label,number,wide=false) {
     const row=win.locator('.file-row').filter({hasText:'Klasor.xlsx'});
     await row.waitFor({timeout:20000});assert.deepEqual(await fs.readFile(direct),first);
     assert.equal(await win.locator('.vx-grid').count(),0);
-    await row.dblclick();
-    await win.locator('.vx-full-host td').filter({hasText:'Renkli başlık'}).waitFor();
+    await row.locator('.vx-file-open').click();
+    try{await win.locator('.vx-full-host td').filter({hasText:'Renkli başlık'}).waitFor({timeout:15000})}
+    catch(e){console.error('FOLDER EXCEL DIAGNOSTICS',await win.locator('#content').evaluate(n=>({text:n.innerText.slice(0,1000),host:n.querySelector('.vx-full-host')?.shadowRoot?.textContent?.slice(-1000)})));throw e}
     checks.push('direct folder drop and single Veloria file tab');
     await open('İkinci');
     const drag=async(type,selector='#content')=>win.locator(selector).evaluate((n,eventType)=>{
