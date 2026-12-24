@@ -1166,10 +1166,11 @@ function registerIpc() {
   handleTrusted('veloria:preview-file', async (_e, filePath) => previewInfo(filePath));
   handleTrusted('veloria:read-excel', async (_e, payload = {}) => {
     const p = assertManaged(payload.filePath);
-    const real = assertManaged(await fsp.realpath(p));
-    const st = await fsp.stat(real);
+    // assertManaged already checks both canonical containment and junction/symlink traversal.
+    // Keep the original managed path: Windows may expand an 8.3 root alias in realpath().
+    const st = await fsp.stat(p);
     if (!st.isFile()) throw new Error('Excel dosyası bulunamadı.');
-    return require('./excel-service').readWorkbook(real, payload.sheet);
+    return require('./excel-service').readWorkbook(p, payload.sheet);
   });
   handleTrusted('veloria:save-image-drawing', async (_e, payload = {}) => saveImageDrawing(payload));
   handleTrusted('veloria:list-archive', async (_e, filePath) => listArchiveEntries(assertArchiveSource(filePath)));
