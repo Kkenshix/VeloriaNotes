@@ -192,13 +192,14 @@ async function listArchiveEntries(filePath) {
   throw new Error('Desteklenmeyen arşiv türü.');
 }
 
-async function readZipEntry(filePath, entryPath) {
+async function readZipEntry(filePath, entryPath, maxBytes = MAX_EXTRACTED_ENTRY) {
+  maxBytes = Math.min(MAX_EXTRACTED_ENTRY, Math.max(1, Number(maxBytes) || MAX_EXTRACTED_ENTRY));
   const wanted = normalizeEntryPath(entryPath);
   const dir = await readZipDirectory(filePath);
   const item = dir.entries.find((x) => normalizeEntryPath(x.path.replace(/\/$/, '')) === wanted);
   if (!item || item.isDirectory) throw new Error('ZIP girdisi bulunamadı veya bir klasör.');
   if (item.flags & 1) throw new Error('Şifreli ZIP girdileri dahili olarak açılamıyor.');
-  if (item.size > MAX_EXTRACTED_ENTRY) throw new Error('Arşivdeki dosya 128 MB önizleme sınırını aşıyor.');
+  if (item.size > maxBytes || item.compressedSize > maxBytes) throw new Error('Arşivdeki dosya önizleme sınırını aşıyor.');
   const local = await readRange(filePath, item.localHeaderOffset, 30);
   if (local.length < 30 || local.readUInt32LE(0) !== 0x04034b50) throw new Error('ZIP yerel dosya başlığı geçersiz.');
   const nameLen = local.readUInt16LE(26);
@@ -209,10 +210,10 @@ async function readZipEntry(filePath, entryPath) {
   let data;
   if (item.method === 0) data = Buffer.from(compressed);
   else if (item.method === 8) {
-    try { data = zlib.inflateRawSync(compressed, { maxOutputLength: MAX_EXTRACTED_ENTRY }); }
+    try { data = zlib.inflateRawSync(compressed, { maxOutputLength: maxBytes }); }
     catch (e) { throw new Error('ZIP girdisi açılamadı: ' + (e && e.message ? e.message : 'deflate hatası')); }
   } else throw new Error(`ZIP sıkıştırma yöntemi desteklenmiyor (method ${item.method}).`);
-  if (data.length > MAX_EXTRACTED_ENTRY) throw new Error('Arşivdeki dosya 128 MB önizleme sınırını aşıyor.');
+  if (data.length > maxBytes) throw new Error('Arşivdeki dosya önizleme sınırını aşıyor.');
   if (item.size && data.length !== item.size) throw new Error('ZIP girdisi boyut doğrulaması başarısız.');
   return { data, name: item.name, path: item.path, size: data.length };
 }
@@ -290,4 +291,4 @@ async function listDirectoryEntries(dirPath) {
   return { entries: out, truncated: out.length >= MAX_DIRECTORY_ENTRIES, format: 'folder' };
 }
 
-module.exports = { listArchiveEntries, readArchiveEntry, listDirectoryEntries, listZipEntries, listTarEntries };
+module.exports = { readZipEntry, listArchiveEntries, readArchiveEntry, listDirectoryEntries, listZipEntries, listTarEntries };

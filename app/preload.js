@@ -80,6 +80,7 @@ contextBridge.exposeInMainWorld('veloriaDesktop', {
   readyToClose: () => ipcRenderer.invoke('veloria:ready-to-close'),
   openExternal: (url) => ipcRenderer.invoke('veloria:open-external', url),
   transferControl: (transferId, action) => ipcRenderer.invoke('veloria:transfer-control', { transferId, action }),
+  readExcel: (filePath, sheet) => ipcRenderer.invoke('veloria:read-excel', { filePath, sheet }),
   previewManagedFile: (filePath) => ipcRenderer.invoke('veloria:preview-file', filePath),
   saveImageDrawing: (filePath, data) => ipcRenderer.invoke('veloria:save-image-drawing', { filePath, data }),
   listArchiveEntries: (filePath) => ipcRenderer.invoke('veloria:list-archive', filePath),

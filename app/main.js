@@ -1160,6 +1160,13 @@ function registerIpc() {
   });
 
   handleTrusted('veloria:preview-file', async (_e, filePath) => previewInfo(filePath));
+  handleTrusted('veloria:read-excel', async (_e, payload = {}) => {
+    const p = assertManaged(payload.filePath);
+    const real = assertManaged(await fsp.realpath(p));
+    const st = await fsp.stat(real);
+    if (!st.isFile()) throw new Error('Excel dosyası bulunamadı.');
+    return require('./excel-service').readWorkbook(real, payload.sheet);
+  });
   handleTrusted('veloria:save-image-drawing', async (_e, payload = {}) => saveImageDrawing(payload));
   handleTrusted('veloria:list-archive', async (_e, filePath) => listArchiveEntries(assertArchiveSource(filePath)));
   handleTrusted('veloria:preview-archive-entry', async (_e, payload = {}) => previewArchiveEntry(payload.archivePath, payload.entryPath));

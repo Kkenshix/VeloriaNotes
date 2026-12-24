@@ -130,6 +130,7 @@ function pageFolderFromMeta(meta = {}) {
     ? meta.categoryPath
     : [meta.category || 'Klasorler'];
   const folders = rawPath.map((x) => sanitizeSegment(x || 'Klasor', 'Klasor')).filter(Boolean).slice(0, 32);
+  if (meta.directFolder === true) return path.join(...folders);
   const page = sanitizeSegment(meta.pageTitle || 'Not', 'Not');
   return path.join(...folders, page);
 }
