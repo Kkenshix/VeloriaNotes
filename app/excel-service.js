@@ -8,7 +8,7 @@ function allowedPart(name) {
   return typeof name === 'string' && /^xl\/(?:workbook\.xml|_rels\/workbook\.xml\.rels|styles\.xml|sharedStrings\.xml|theme\/theme\d+\.xml|worksheets\/[a-zA-Z0-9_.-]+\.xml)$/.test(name);
 }
 async function readWorkbook(file, sheet) {
-  if (!isXmlExcel(file)) throw new Error('Bu Excel biçimini Microsoft Excel’de açabilirsin. Dahili önizleme XLSX/XLSM/X LTX/XLTM dosyalarını destekler.'.replace('X LTX','XLTX'));
+  if (!isXmlExcel(file)) throw new Error('Bu Excel biçimini Microsoft Excel’de açabilirsin. Dahili önizleme XLSX/XLSM/XLTX/XLTM dosyalarını destekler.');
   const archive = await listZipEntries(file);
   const entries = new Map(archive.entries.map(e => [e.path, e]));
   let total = 0;
