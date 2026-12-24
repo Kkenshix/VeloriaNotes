@@ -8,7 +8,7 @@ const os = require('node:os');
 const { _electron } = require('playwright');
 const appDir = path.resolve(__dirname, '..');
 
-function workbookFixture(label,number) {
+function workbookFixture(label,number,wide=false) {
   const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pkg='http://schemas.openxmlformats.org/package/2006/relationships';
   const parts={
     '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
@@ -16,7 +16,7 @@ function workbookFixture(label,number) {
     'xl/workbook.xml':'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="Stok" sheetId="1" r:id="rId1"/><sheet name="Toplam" sheetId="2" r:id="rId2"/></sheets></workbook>',
     'xl/_rels/workbook.xml.rels':'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rel+'/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>',
     'xl/styles.xml':'<styleSheet xmlns="'+ns+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><i/><sz val="14"/><color rgb="FF112233"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/></patternFill></fill></fills><borders count="2"><border/><border><bottom style="medium"><color rgb="FF008000"/></bottom></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="2" fontId="0" fillId="0" borderId="0" applyNumberFormat="1"/></cellXfs></styleSheet>',
-    'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ns+'"><dimension ref="A1:C3"/><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="25" customWidth="1"/></cols><sheetData><row r="1" ht="30" customHeight="1"><c r="A1" s="1" t="inlineStr"><is><t>'+label+'</t></is></c></row><row r="2"><c r="A2" s="2"><v>'+number+'</v></c><c r="B2"><f>A2*2</f><v>'+(number*2)+'</v></c></row><row r="3"><c r="C3" t="b"><v>1</v></c></row></sheetData><mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells></worksheet>',
+    'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ns+'"><dimension ref="'+(wide?'A1:AZ100':'A1:C3')+'"/><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="25" customWidth="1"/></cols><sheetData><row r="1" ht="30" customHeight="1"><c r="A1" s="1" t="inlineStr"><is><t>'+label+'</t></is></c></row><row r="2"><c r="A2" s="2"><v>'+number+'</v></c><c r="B2"><f>A2*2</f><v>'+(number*2)+'</v></c></row><row r="3"><c r="C3" t="b"><v>1</v></c></row></sheetData><mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells></worksheet>',
     'xl/worksheets/sheet2.xml':'<worksheet xmlns="'+ns+'"><dimension ref="A1"/><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>İkinci çalışma sayfası</t></is></c></row></sheetData></worksheet>'
   };
   const locals=[],centers=[];let offset=0;
@@ -147,7 +147,7 @@ function workbookFixture(label,number) {
     assert.equal(await win.locator('#content').evaluate(n => n.firstElementChild.getAnimations().filter(a => a.playState === 'running').length), 0); checks.push('reduced motion');
 
     // Exercise real workbook bytes through the renderer, preload, IPC, filesystem and ZIP parser.
-    const first=workbookFixture('Renkli başlık',12.5),second=workbookFixture('İkinci kitap',3.25);
+    const first=workbookFixture('Renkli başlık',12.5,true),second=workbookFixture('İkinci kitap',3.25);
     const dropExcel=async(selector,files)=>win.locator(selector).evaluate((target,items)=>{
       const dt=new DataTransfer();
       for(const item of items)dt.items.add(new File([new Uint8Array(item.bytes)],item.name,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
@@ -158,49 +158,78 @@ function workbookFixture(label,number) {
     const inline=win.locator('[data-vx-attachment]');
     await inline.nth(1).waitFor({timeout:20000});
     assert.equal(await inline.count(),2);
-    const firstBook=win.locator('[data-vx-attachment][data-name="Stok.xlsx"]');
-    const secondBook=win.locator('[data-vx-attachment][data-name="Fiyat.xlsx"]');
-    try{
-      await firstBook.locator('td').first().waitFor({timeout:15000});
-      await secondBook.locator('td').first().waitFor({timeout:15000});
-    }catch(e){
-      console.error('EXCEL DIAGNOSTICS',JSON.stringify(await inline.evaluateAll(nodes=>nodes.map(n=>({name:n.dataset.name,path:n.dataset.path,body:n.shadowRoot?.textContent?.slice(-1500),rect:n.getBoundingClientRect().toJSON(),html:n.outerHTML.slice(0,500)})))));
-      throw e;
-    }
-    assert.equal(await firstBook.getByRole('button',{name:'Excel’de aç'}).count(),0);
+    const firstLink=win.locator('[data-vx-attachment][data-name="Stok.xlsx"]');
+    const secondLink=win.locator('[data-vx-attachment][data-name="Fiyat.xlsx"]');
+    assert.equal(await win.locator('.vx-grid').count(),0);
+    for(const [link,bytes] of [[firstLink,first],[secondLink,second]])assert.deepEqual(await fs.readFile(await link.getAttribute('data-path')),bytes);
+    await firstLink.click();
+    const firstBook=win.locator('.vx-full-host');
+    await firstBook.locator('td').first().waitFor({timeout:15000});
+    assert.equal(await firstBook.count(),1);
     assert.equal(await firstBook.locator('.vx-grid').evaluate(n=>getComputedStyle(n).overflow),'visible');
-    assert.equal(await firstBook.locator('.vx-grid').evaluate(n=>getComputedStyle(n).maxHeight),'none');
     assert.equal(await firstBook.getByRole('button',{name:'↓ Satır'}).count(),0);
-    const cell=firstBook.locator('td').first();
-    assert.equal(await cell.innerText(),'Renkli başlık');
-    const style=await cell.evaluate(n=>{const s=getComputedStyle(n);return {bg:s.backgroundColor,fg:s.color,bold:s.fontWeight,italic:s.fontStyle,align:s.textAlign,span:n.colSpan,border:s.borderBottomColor,wrap:s.whiteSpace}});
+    assert.equal(await firstBook.locator('td').first().innerText(),'Renkli başlık');
+    const style=await firstBook.locator('td').first().evaluate(n=>{const s=getComputedStyle(n);return {bg:s.backgroundColor,fg:s.color,bold:s.fontWeight,italic:s.fontStyle,align:s.textAlign,span:n.colSpan,border:s.borderBottomColor,wrap:s.whiteSpace}});
     assert.deepEqual(style,{bg:'rgb(255, 255, 0)',fg:'rgb(17, 34, 51)',bold:'700',italic:'italic',align:'center',span:2,border:'rgb(0, 128, 0)',wrap:'pre-wrap'});
     assert.ok(await firstBook.locator('tbody tr').first().evaluate(n=>n.getBoundingClientRect().height)>=39);
     assert.equal(await firstBook.locator('col').nth(1).evaluate(n=>n.style.width),'180px');
     assert.equal(await firstBook.locator('td').filter({hasText:/^12,50$/}).count(),1);
     await firstBook.locator('td[title="=A2*2"]').click();
     assert.match(await firstBook.locator('.vx-formula').innerText(),/=A2\*2/);
+    await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(800,500));
+    const layout=()=>win.locator('#content').evaluate(n=>({width:n.clientWidth,height:n.clientHeight,scrollWidth:n.scrollWidth,scrollHeight:n.scrollHeight,view:n.firstElementChild.getBoundingClientRect().toJSON(),content:n.getBoundingClientRect().toJSON()}));
+    const before=await layout();
+    assert.ok(before.scrollWidth>before.width&&before.scrollHeight>before.height);
+    await win.locator('#sidebarToggle').click();
+    assert.equal(await win.locator('#sidebar').isVisible(),false);
+    const after=await layout();
+    assert.ok(after.width>before.width);
+    assert.equal(after.view.x,after.content.x);
+    assert.equal(after.view.width,after.width);
+    await win.locator('#content').evaluate(n=>{n.scrollLeft=500;n.scrollTop=300});
+    assert.ok(await win.locator('#content').evaluate(n=>n.scrollLeft>0&&n.scrollTop>0));
+    await firstBook.getByRole('button',{name:'Excel küçült'}).click();
+    assert.equal(await firstBook.locator('table').evaluate(n=>n.style.zoom),'0.9');
+    await firstBook.getByRole('button',{name:'Excel büyüt'}).click();
+    assert.equal(await firstBook.locator('table').evaluate(n=>n.style.zoom),'1');
+    await firstBook.getByRole('button',{name:'Genişliğe sığdır'}).click();
+    assert.ok(await firstBook.locator('table').evaluate(n=>Number(n.style.zoom)<1));
+    await win.locator('#sidebarToggle').click();
     await firstBook.getByRole('button',{name:'Toplam',exact:true}).click();
     await firstBook.locator('td').filter({hasText:'İkinci çalışma sayfası'}).waitFor();
-    assert.equal(await secondBook.locator('td').first().innerText(),'İkinci kitap');
-    for(const [book,bytes] of [[firstBook,first],[secondBook,second]])assert.deepEqual(await fs.readFile(await book.getAttribute('data-path')),bytes);
-    checks.push('two embedded Excel workbooks, independent sheet tabs, values, formula, merge, font, colors, border, dimensions, original bytes');
+    await open('İkinci');
+    await secondLink.click();
+    await win.locator('.vx-full-host td').first().waitFor();
+    assert.equal(await win.locator('.vx-full-host td').first().innerText(),'İkinci kitap');
+    checks.push('single workbook tab, wide laptop scroll, sidebar, fit/zoom, styles, formulas, original bytes');
     await win.locator('.folder-row .row-main').first().click();
     await dropExcel('.folder-view',[['Klasor.xlsx',first]]);
     const direct=path.join(root,'Genel','Klasor.xlsx');
-    const detail=win.locator('.vx-folder-book[data-name="Klasor.xlsx"]');
-    await detail.waitFor({timeout:20000});assert.deepEqual(await fs.readFile(direct),first);
-    await detail.locator('td').filter({hasText:'Renkli başlık'}).waitFor();
-    assert.ok(await win.locator('.file-list').count());checks.push('direct folder Excel drag, unchanged ordinary file list and inline preview');
-    await win.locator('.file-row').filter({hasText:'Klasor.xlsx'}).dblclick();
+    const row=win.locator('.file-row').filter({hasText:'Klasor.xlsx'});
+    await row.waitFor({timeout:20000});assert.deepEqual(await fs.readFile(direct),first);
+    assert.equal(await win.locator('.vx-grid').count(),0);
+    await row.dblclick();
     await win.locator('.vx-full-host td').filter({hasText:'Renkli başlık'}).waitFor();
-    checks.push('Excel file opens in its own Veloria tab');
+    checks.push('direct folder drop and single Veloria file tab');
     await open('İkinci');
-    await win.locator('[data-vx-attachment] td').first().waitFor();
+    const drag=async(type,selector='#content')=>win.locator(selector).evaluate((n,eventType)=>{
+      const dt=new DataTransfer();dt.items.add(new File(['sample'],'sample.txt'));
+      n.dispatchEvent(new DragEvent(eventType,{bubbles:true,cancelable:true,dataTransfer:dt}));
+    },type);
+    await drag('dragover');
+    assert.ok(await win.locator('#content').evaluate(n=>n.classList.contains('v690-drop-ready')));
+    await drag('dragleave');
+    assert.ok(await win.locator('#content').evaluate(n=>!n.classList.contains('v690-drop-ready')));
+    await drag('dragover');await win.keyboard.press('Escape');
+    assert.ok(await win.locator('#content').evaluate(n=>!n.classList.contains('v690-drop-ready')));
+    await drag('dragover');
+    await win.waitForFunction(()=>!document.querySelector('#content').classList.contains('v690-drop-ready'));
+    checks.push('external drag indicator resets on leave, Escape, and canceled drag timeout');
     await closeWindow();await start();await open('İkinci');
-    await win.locator('[data-vx-attachment] td').first().waitFor();
+    await win.locator('[data-vx-attachment]').nth(1).waitFor();
     assert.equal(await win.locator('[data-vx-attachment]').count(),2);
-    checks.push('embedded Excel persists after restarting the app');
+    assert.equal(await win.locator('.vx-grid').count(),0);
+    checks.push('Excel file links persist without embedded workbooks');
 
     assert.deepEqual(errors, []);
     await restoreClipboard();

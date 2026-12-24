@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## 1.3.1 - 2026-12-24
+
+- Excel çalışma kitapları, not/klasör içinde ayrı önizleme yerine tek Veloria sekmesinde açılır.
+- Sol panel okla gizlenebilir; Excel çalışma alanı kenarlara dayanır, ana alan iki eksende kaydırılır ve üstten %10–200 yakınlaştırılabilir.
+- Küçük ekranlarda başlangıç penceresi çalışma alanına sığdırılır.
+- Dosya sürükleme göstergesi bırakma, iptal, pencere odağını kaybetme ve zaman aşımı durumlarında temizlenir.
+- Güncellemeler açılışta ve 30 dakikada bir denetlenir; doğrulanmış kurulum ve veri taşıma korunur.
+
 ## 1.3.0 - 2026-12-24
 
 - Tam sayfa Excel görünümü ve ana içerik kaydırması.
