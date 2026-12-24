@@ -1384,7 +1384,7 @@ async function v690HandleExternalDrop(e){
 }
 function v690BindExternalDrop(){
   if(!el.content||el.content.dataset.v690ExternalDrop==='1')return;el.content.dataset.v690ExternalDrop='1';
-  el.content.addEventListener('dragover',e=>{if(blockDragId||!Array.from(e.dataTransfer?.types||[]).includes('Files'))return;e.preventDefault();e.dataTransfer.dropEffect='copy';el.content.classList.add('v690-drop-ready')});
+  el.content.addEventListener('dragover',e=>{if(blockDragId||treeDrag||!['page','folder'].includes(currentView.kind)||!Array.from(e.dataTransfer?.types||[]).includes('Files'))return;e.preventDefault();e.dataTransfer.dropEffect='copy';el.content.classList.add('v690-drop-ready')});
   el.content.addEventListener('dragleave',e=>{if(!e.relatedTarget||!el.content.contains(e.relatedTarget))el.content.classList.remove('v690-drop-ready')});
   el.content.addEventListener('drop',e=>void v690HandleExternalDrop(e));document.addEventListener('dragend',()=>el.content.classList.remove('v690-drop-ready'))
 }
@@ -2172,29 +2172,24 @@ v690SerializeRich=function(target){return v1SanitizeRichHtml(_v1SanitizedSeriali
 
 
 const releaseSettingsBase=settingsBody;
-settingsBody=function(tab,p){const html=releaseSettingsBase(tab,p);return tab==='general'?html+'<div class="form-row"><label>Uygulama güncellemeleri</label><button class="btn primary" onclick="v68CloseModal();veloriaDesktop.checkOnlineRelease()">Güncellemeleri denetle</button><div class="help-text">Yeni sürümler açılışta otomatik denetlenir.</div></div>':html};
+settingsBody=function(tab,p){const html=releaseSettingsBase(tab,p);return tab==='general'?html+'<div class="form-row"><label>Uygulama güncellemeleri</label><button class="btn primary" onclick="v68CloseModal();veloriaDesktop.checkOnlineRelease()">Güncellemeleri denetle</button><div class="help-text">Yeni sürümler açılışta ve 30 dakikada bir otomatik denetlenir.</div></div>':html};
 // Excel is an additional view of existing managed files, not a new data model.
 const vx=window.VeloriaExcel;
-const vxMounted=new WeakSet();
-function vxMount(host,path,name,full=false){if(!vx?.isExcel(name)||!path||vxMounted.has(host))return;try{vx.mount(host,path,name,full);vxMounted.add(host)}catch(e){console.error('Excel mount:',e);host.textContent='Excel görüntülenemedi: '+String(e.message||e)}}
-function vxPage(){
- if(currentView.kind!=='page')return;
- for(const node of el.content.querySelectorAll('[data-veloria-inline-file]'))if(node.dataset.kind!=='folder'&&vx?.isExcel(node.dataset.name))vxMount(node,node.dataset.nativePath,node.dataset.name);
- for(const node of el.content.querySelectorAll('[data-vx-attachment]'))vxMount(node,node.dataset.path,node.dataset.name);
-}
-const vxEnhanceBase=v692EnhanceInlineMedia;
-v692EnhanceInlineMedia=function(){vxEnhanceBase();vxPage()};
+// File cards stay small; every workbook opens in its own Veloria tab.
 const vxAttachmentBase=renderAttachmentBlock;
-renderAttachmentBlock=function(b,common,tools){if(!vx?.isExcel(b.name)||attachmentPathMissing(b.nativePath))return vxAttachmentBase(b,common,tools);return '<div class="block-wrap attachment-wrap" '+common+'>'+tools+'<div data-vx-attachment data-path="'+attr(b.nativePath)+'" data-name="'+attr(b.name)+'"></div><button class="mini" onclick="v68AttachmentMenu(event,'+js(b.id)+')">Dosya menüsü</button></div>'};
+renderAttachmentBlock=function(b,common,tools){
+ if(!vx?.isExcel(b.name)||attachmentPathMissing(b.nativePath))return vxAttachmentBase(b,common,tools);
+ return '<div class="block-wrap attachment-wrap" '+common+'>'+tools+'<button type="button" class="vx-attachment-link" data-vx-attachment data-path="'+attr(b.nativePath)+'" data-name="'+attr(b.name)+'" onclick="v68AttachmentOpen('+js(b.id)+')"><span>▤</span><span class="vx-attachment-name">'+esc(b.name)+'</span><span>Veloria’da aç</span></button><button class="mini" onclick="v68AttachmentMenu(event,'+js(b.id)+')">Dosya menüsü</button></div>';
+};
 const vxRenderFileBase=renderFile;
 renderFile=async function(path,name){
  if(!vx?.isExcel(name||baseName(path)))return vxRenderFileBase(path,name);
  if(externalWatchTimer)clearInterval(externalWatchTimer);fileEditor=null;el.statusContext.textContent=name||baseName(path);el.statusDetails.textContent='Excel';
- const wrap=document.createElement('div');wrap.className='view vx-native-file';const host=document.createElement('div');host.className='vx-full-host';wrap.append(host);el.content.replaceChildren(wrap);vxMount(host,path,name||baseName(path),true);
+ const wrap=document.createElement('div');wrap.className='view vx-native-file';const host=document.createElement('div');host.className='vx-full-host';wrap.append(host);el.content.replaceChildren(wrap);el.content.scrollTo(0,0);vx.mount(host,path,name||baseName(path),true);
 };
 async function vxFolderImport(id,files){
  const folder=cat(id);if(!folder||!files.length)return;
- try{const r=await api.importDroppedFiles(files,{category:folder.name,categoryPath:catPath(id),directFolder:true,storageRootId:'primary',blockId:uid('blk')});await refreshScan();if(currentView.kind==='folder'&&currentView.id===id)await renderFolderView(id);const n=(r?.files||[]).length;toast(n+' Excel dosyası eklendi'+((r?.errors||[]).length?' · Bazı dosyalar eklenemedi':''),n?'success':'error')}catch(e){toast(e.message||'Excel dosyası eklenemedi','error')}
+ try{const r=await api.importDroppedFiles(files,{category:folder.name,categoryPath:catPath(id),directFolder:true,storageRootId:'primary',blockId:uid('blk')});await refreshScan();if(currentView.kind==='folder'&&currentView.id===id)await renderFolderView(id);const n=(r?.files||[]).length;toast(n+' dosya eklendi'+((r?.errors||[]).length?' · Bazı dosyalar eklenemedi':''),n?'success':'error')}catch(e){toast(e.message||'Dosya eklenemedi','error')}
 }
 
 async function vxPageImport(id,index,files){
@@ -2219,30 +2214,89 @@ function vxPickExcel(done){
 const vxPageRenderBase=renderPage;
 renderPage=function(id){
  vxPageRenderBase(id);if(currentView.kind!=='page'||currentView.id!==id)return;
- vxPage();
  const title=el.content.querySelector('.view-title-row');if(!title)return;
  const add=document.createElement('button');add.className='tool';add.type='button';add.textContent='＋ Excel';
  add.addEventListener('click',()=>vxPickExcel(files=>{const p=page(id);if(p)void vxPageImport(id,p.blocks.length,files)}));
  title.append(add);
 };
-el.content.addEventListener('vx-layout',()=>{if(currentView.kind==='page')v694SyncNoteCardWidths()});
+// Keep file rows alive between the two clicks of a double-click.
+window.v68FileSelect=(e,path,index)=>{
+ const k=norm(path);
+ if(e.ctrlKey||e.metaKey){if(fileSelection.has(k))fileSelection.delete(k);else fileSelection.add(k);fileAnchor=index}
+ else if(e.shiftKey&&fileAnchor!==null){const files=currentFolderPhysical(),a=Math.min(fileAnchor,index),b=Math.max(fileAnchor,index);fileSelection.clear();files.slice(a,b+1).forEach(f=>fileSelection.add(norm(f.nativePath)))}
+ else{fileSelection.clear();fileSelection.add(k);fileAnchor=index}
+ const files=currentFolderPhysical(),selected=files.filter(f=>fileSelection.has(norm(f.nativePath)));
+ for(const node of el.content.querySelectorAll('[data-file-path]'))node.classList.toggle('selected',fileSelection.has(norm(node.dataset.filePath)));
+ const bar=el.content.querySelector('.folder-toolbar');
+ if(bar){
+   bar.querySelector('[onclick="v1ClearFolderSelection()"]')?.remove();
+   bar.querySelector('.v1-selection-count')?.remove();
+   if(selected.length)bar.insertAdjacentHTML('beforeend','<button class="tool" onclick="v1ClearFolderSelection()">Seçimi temizle</button><span class="v1-selection-count">'+selected.length+' seçili</span>');
+ }
+ el.statusDetails.textContent=selected.length?selected.length+' öğe seçili · '+fmtBytes(selected.reduce((n,f)=>n+(f.size||0),0)):files.length+' dosya · '+fmtBytes(files.reduce((n,f)=>n+(f.size||0),0));
+};
+// Excel file names are explicit, single-click open controls. Selection remains available on the rest of the row.
+const vxFileRowBase=renderFileRow;
+renderFileRow=function(f,i){
+ const html=vxFileRowBase(f,i);
+ if(!vx?.isExcel(f.name))return html;
+ return html.replace('<strong>'+esc(f.name)+'</strong>','<button type="button" class="vx-file-open" title="Veloria’da aç" onclick="event.stopPropagation();v68FileOpen('+js(f.nativePath)+')">'+esc(f.name)+'</button>');
+};
 const vxFolderBase=renderFolderView;
 renderFolderView=async function(id){
  await vxFolderBase(id);if(currentView.kind!=='folder'||currentView.id!==id)return;
  const view=el.content.querySelector('.folder-view');if(!view)return;
  const bar=view.querySelector('.folder-toolbar'),add=document.createElement('button');add.className='tool';add.textContent='＋ Excel';add.addEventListener('click',()=>vxPickExcel(files=>void vxFolderImport(id,files)));bar?.append(add);
- const prefix=norm(categoryPhysicalRelative(id))+'/',excel=(scan.files||[]).filter(f=>norm(f.relativePath).startsWith(prefix)&&vx?.isExcel(f.name));
- if(!excel.length)return;
- const section=document.createElement('section');section.className='folder-section vx-folder-section';const title=document.createElement('h3');title.textContent='Excel çalışma kitapları';section.append(title);view.append(section);
- for(const f of excel){const host=document.createElement('div');host.className='vx-folder-book';host.dataset.name=f.name;section.append(host);vxMount(host,f.nativePath,f.name)}
+
 };
-function vxDropFiles(e){return Array.from(e.dataTransfer?.files||[]).filter(f=>vx?.isExcel(f.name))}
 function vxOnlyExcel(e){const a=Array.from(e.dataTransfer?.files||[]);return a.length>0&&a.every(f=>vx?.isExcel(f.name))}
 el.content.addEventListener('dragover',e=>{if(currentView.kind==='folder'&&Array.from(e.dataTransfer?.types||[]).includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy'}},true);
-el.content.addEventListener('drop',e=>{if(!vxOnlyExcel(e))return;if(currentView.kind==='folder'){e.preventDefault();e.stopImmediatePropagation();void vxFolderImport(currentView.id,vxDropFiles(e))}else if(currentView.kind==='page'&&!blockDragId){const p=page(currentView.id);if(!p)return;e.preventDefault();e.stopImmediatePropagation();el.content.classList.remove('v690-drop-ready');void vxPageImport(p.id,v690DropInsertIndex(p,e.target),vxDropFiles(e))}},true);
+el.content.addEventListener('drop',e=>{
+ const files=Array.from(e.dataTransfer?.files||[]);if(!files.length||blockDragId||treeDrag)return;
+ if(currentView.kind==='folder'){
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!v694DuplicateImport(v694FileEventSignature(files,'drop',e.target)))void vxFolderImport(currentView.id,files);
+ }else if(currentView.kind==='page'&&vxOnlyExcel(e)){
+  const p=page(currentView.id);if(!p)return;e.preventDefault();e.stopImmediatePropagation();
+  if(!v694DuplicateImport(v694FileEventSignature(files,'drop',e.target)))void vxPageImport(p.id,v690DropInsertIndex(p,e.target),files);
+ }
+},true);
 const vxTreeOver=window.v68TreeDragOver,vxTreeDrop=window.v68TreeDrop;
-window.v68TreeDragOver=(e,id)=>{if(!treeDrag&&Array.from(e.dataTransfer?.types||[]).includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy';e.currentTarget.classList.add('drop-target');return}return vxTreeOver(e,id)};
-window.v68TreeDrop=(e,id)=>{if(!treeDrag&&vxOnlyExcel(e)){e.preventDefault();e.stopPropagation();e.currentTarget.classList.remove('drop-target');void vxFolderImport(id,vxDropFiles(e));return}return vxTreeDrop(e,id)};
+window.v68TreeDragOver=(e,id)=>{if(!treeDrag&&Array.from(e.dataTransfer?.types||[]).includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy';e.currentTarget.classList.add('drop-target','vx-external-target');return}return vxTreeOver(e,id)};
+window.v68TreeDrop=(e,id)=>{if(!treeDrag&&e.dataTransfer?.files?.length){e.preventDefault();e.stopPropagation();e.currentTarget.classList.remove('drop-target','vx-external-target');void vxFolderImport(id,Array.from(e.dataTransfer.files));return}return vxTreeDrop(e,id)};
+
+const vxShell=document.getElementById('shell'),vxSidebarToggle=document.getElementById('sidebarToggle');
+vxSidebarToggle.addEventListener('click',()=>{
+ const hidden=vxShell.classList.toggle('vx-sidebar-hidden');
+ vxSidebarToggle.textContent=hidden?'›':'‹';
+ vxSidebarToggle.title=hidden?'Sol paneli göster':'Sol paneli gizle';
+ vxSidebarToggle.setAttribute('aria-label',vxSidebarToggle.title);
+ vxSidebarToggle.setAttribute('aria-expanded',String(!hidden));
+ v694SyncNoteCardWidths();
+});
+let vxDragTimeout;
+const vxHasFiles=e=>Array.from(e.dataTransfer?.types||[]).includes('Files');
+function vxClearDrop(){
+ clearTimeout(vxDragTimeout);
+ el.content.classList.remove('v690-drop-ready');
+ document.querySelectorAll('.vx-external-target').forEach(n=>n.classList.remove('vx-external-target','drop-target'));
+}
+document.addEventListener('dragover',e=>{
+ if(!vxHasFiles(e))return;
+ e.preventDefault(); // Prevent Chromium from navigating to a file dropped outside a supported target.
+ const folder=e.target?.closest?.('[data-drop-folder]');
+ document.querySelectorAll('.vx-external-target').forEach(n=>{if(n!==folder)n.classList.remove('vx-external-target','drop-target')});
+ if(!el.content.contains(e.target)||!['page','folder'].includes(currentView.kind))el.content.classList.remove('v690-drop-ready');
+ clearTimeout(vxDragTimeout);vxDragTimeout=setTimeout(vxClearDrop,1000);
+},true);
+document.addEventListener('drop',e=>{if(vxHasFiles(e))e.preventDefault();vxClearDrop()},true);
+document.addEventListener('dragend',vxClearDrop,true);
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)vxClearDrop()},true);
+window.addEventListener('blur',vxClearDrop);
+// A page change can remove a drop target without firing dragleave.
+new MutationObserver(()=>{if(!['page','folder'].includes(currentView.kind))vxClearDrop()}).observe(el.content,{childList:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)vxClearDrop()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')vxClearDrop()},true);
 
 init().catch(e=>{appReady=false;initError=e;console.error(e);el.content.innerHTML=`<div class="empty-main"><div><h2>Veloria Notes başlatılamadı</h2><div>${esc(e.message||String(e))}</div><button class="btn primary" style="margin-top:14px" onclick="veloriaDesktop.openRoot()">NotesDosyaları'ı aç</button></div></div>`});
 })();

@@ -378,14 +378,27 @@ button,input,textarea,select{font-size:14px}
 .light .v1-code-shell,.light .v1-code-shell .v1-code-area{background:#eef2f7!important;color:#172033!important}
 .light .v1-code-lines{background:#e5eaf1;color:#64748b}
 
-.v692-inline-file[data-name$=".xlsx" i],.v692-inline-file[data-name$=".xlsm" i],.v692-inline-file[data-name$=".xltx" i],.v692-inline-file[data-name$=".xltm" i],.v692-inline-file[data-name$=".xls" i],.v692-inline-file[data-name$=".xlsb" i]{display:block!important;width:100%!important;max-width:100%!important;padding:0!important;border:0!important;background:transparent!important;cursor:default!important;margin:8px 0!important;white-space:normal!important}.vx-folder-book{margin:16px 0 26px;padding:0;overflow:visible;min-width:0}.vx-full-host{padding:0;min-width:0;overflow:visible}.view.vx-native-file,#content .view:has(.vx-host){max-width:none;margin:0}.vx-host,.vx-folder-section,.attachment-wrap:has(.vx-host){overflow:visible!important;max-height:none!important}.vx-folder-book+.vx-folder-book{border-top:1px solid var(--line);padding-top:18px}#content:has(.vx-host) .rich-block:has(.vx-host){overflow:visible!important;max-height:none!important;height:auto!important}
+/* A workbook occupies the main pane, never an embedded preview. */
+#shell.vx-sidebar-hidden{--sidebar:0px;grid-template-columns:minmax(0,1fr)}
+#shell.vx-sidebar-hidden #sidebar{display:none!important}
+#tabbar{min-width:0;display:flex;align-items:stretch;background:var(--panel);border-bottom:1px solid var(--line)}
+#sidebarToggle{flex:0 0 38px;height:auto;border-radius:0;border-right:1px solid var(--line);font-size:20px}
+#tabs{flex:1;min-width:0;border-bottom:0}
+#content:has(.vx-native-file){overflow:auto!important;scrollbar-gutter:auto;background:#fff}
+#content .view.vx-native-file{width:100%;min-width:0;max-width:none;min-height:100%;margin:0;padding:0;animation:none}
+.vx-full-host{display:block;width:100%;min-height:100%;margin:0;padding:0;overflow:visible}
+.vx-attachment-link{display:flex;align-items:center;gap:8px;max-width:100%;padding:8px 10px;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+.vx-attachment-link:hover{border-color:var(--blue2)}
+.vx-attachment-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vx-file-open{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:0;font-weight:800;color:inherit}
+.vx-file-open:hover{text-decoration:underline;color:var(--blue2)}
 </style>
 <link rel="stylesheet" href="editor.css">
 </head>
 <body>
 <div id="shell">
   <aside id="sidebar">
-    <div class="brand"><img src="icon.png" alt=""><div><strong>Veloria Notes</strong><small>v1.1.2</small></div></div>
+    <div class="brand"><img src="icon.png" alt=""><div><strong>Veloria Notes</strong><small>v1.3.1</small></div></div>
     <button id="workspaceBtn" class="workspace-btn" type="button"><span class="workspace-mark"><svg class="v-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"></rect><rect x="14" y="3" width="7" height="7" rx="2"></rect><rect x="3" y="14" width="7" height="7" rx="2"></rect><rect x="14" y="14" width="7" height="7" rx="2"></rect></svg></span><span class="grow"><small>Çalışma alanı</small><span id="workspaceName">Kişisel</span></span><span class="workspace-chevron"><svg class="v-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"></path></svg></span></button>
     <div class="search-wrap"><input id="treeSearch" autocomplete="off" placeholder="Klasör, sayfa veya dosya ara…"></div>
     <div class="tree-head" ondragover="v68RootDragOver(event)" ondragleave="v68RootDragLeave(event)" ondrop="v68RootDrop(event)"><span>Klasörler</span><button id="rootAdd" class="icon-btn" title="Yeni klasör" aria-label="Yeni klasör"><svg class="v-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button><button id="quickOpenBtn" class="icon-btn" title="Hızlı aç (Ctrl+P)" aria-label="Hızlı aç"><svg class="v-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></button></div>
@@ -393,7 +406,7 @@ button,input,textarea,select{font-size:14px}
     <div id="sidebarFooter"><button id="storageBtn" class="footer-btn">Depolama</button><button id="settingsBtn" class="footer-btn">Ayarlar</button></div>
   </aside>
   <main id="main">
-    <div id="tabs"></div>
+    <div id="tabbar"><button id="sidebarToggle" class="icon-btn" type="button" title="Sol paneli gizle" aria-label="Sol paneli gizle" aria-controls="sidebar" aria-expanded="true">‹</button><div id="tabs"></div></div>
     <div id="content"></div>
     <div id="statusbar"><span id="statusContext">Hazır</span><span id="statusDetails"></span><span class="status-push"></span><span id="saveStatus" class="status-save saved">Kaydedildi</span></div>
   </main>

@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, nativeImage, Notification, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, screen, Menu, nativeImage, Notification, globalShortcut } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = fs.promises;
@@ -1054,13 +1054,17 @@ function handleTrusted(channel, listener) {
 
 function createWindow() {
   const b = config.windowBounds || {};
+  const display = Number.isFinite(b.x) && Number.isFinite(b.y)
+    ? screen.getDisplayNearestPoint({ x: b.x, y: b.y }) : screen.getPrimaryDisplay();
+  const area = display.workArea;
+  const minWidth = Math.min(area.width, recoveryMode ? 760 : 640);
+  const minHeight = Math.min(area.height, recoveryMode ? 560 : 420);
+  const width = Math.max(minWidth, Math.min(area.width, recoveryMode ? 980 : (Number(b.width) || 1440)));
+  const height = Math.max(minHeight, Math.min(area.height, recoveryMode ? 720 : (Number(b.height) || 900)));
+  const x = Math.max(area.x, Math.min(area.x + area.width - width, Number.isFinite(b.x) ? b.x : area.x + Math.round((area.width-width)/2)));
+  const y = Math.max(area.y, Math.min(area.y + area.height - height, Number.isFinite(b.y) ? b.y : area.y + Math.round((area.height-height)/2)));
   mainWindow = new BrowserWindow({
-    width: recoveryMode ? 980 : (Number(b.width) || 1440),
-    height: recoveryMode ? 720 : (Number(b.height) || 900),
-    x: Number.isFinite(b.x) ? b.x : undefined,
-    y: Number.isFinite(b.y) ? b.y : undefined,
-    minWidth: recoveryMode ? 760 : 960,
-    minHeight: recoveryMode ? 560 : 650,
+    width, height, x, y, minWidth, minHeight,
     backgroundColor: '#0b1220',
     show: false,
     icon: path.join(__dirname, 'icon.png'),
@@ -1428,7 +1432,7 @@ if (!gotLock) {
     if (!recoveryMode && !process.env.VELORIA_DEV_DATA_ROOT) { registerGlobalShortcuts(); }
     if (app.isPackaged) try { app.setAsDefaultProtocolClient('veloria'); } catch {}
     parseLaunchArgs(process.argv);
-    if(app.isPackaged&&process.platform==='win32'&&!recoveryMode&&!process.env.VELORIA_DEV_DATA_ROOT){setTimeout(()=>void checkOnlineRelease(),5000).unref();releaseTimer=setInterval(()=>void checkOnlineRelease(),4*60*60*1000);releaseTimer.unref();}
+    if(app.isPackaged&&process.platform==='win32'&&!recoveryMode&&!process.env.VELORIA_DEV_DATA_ROOT){setTimeout(()=>void checkOnlineRelease(),5000).unref();releaseTimer=setInterval(()=>void checkOnlineRelease(),30*60*1000);releaseTimer.unref();}
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); else showMainWindow(); });
   }).catch((e) => {
     console.error('Veloria Notes başlatma hatası:', e);
