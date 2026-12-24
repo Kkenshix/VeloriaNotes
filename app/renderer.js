@@ -2174,7 +2174,7 @@ v690SerializeRich=function(target){return v1SanitizeRichHtml(_v1SanitizedSeriali
 // Excel is an additional view of existing managed files, not a new data model.
 const vx=window.VeloriaExcel;
 const vxMounted=new WeakSet();
-function vxMount(host,path,name,full=false){if(!vx?.isExcel(name)||!path||vxMounted.has(host))return;vxMounted.add(host);vx.mount(host,path,name,full)}
+function vxMount(host,path,name,full=false){if(!vx?.isExcel(name)||!path||vxMounted.has(host))return;try{vx.mount(host,path,name,full);vxMounted.add(host)}catch(e){console.error('Excel mount:',e);host.textContent='Excel görüntülenemedi: '+String(e.message||e)}}
 function vxPage(){
  if(currentView.kind!=='page')return;
  for(const node of el.content.querySelectorAll('[data-veloria-inline-file]'))if(node.dataset.kind!=='folder'&&vx?.isExcel(node.dataset.name))vxMount(node,node.dataset.nativePath,node.dataset.name);
@@ -2194,13 +2194,40 @@ async function vxFolderImport(id,files){
  const folder=cat(id);if(!folder||!files.length)return;
  try{const r=await api.importDroppedFiles(files,{category:folder.name,categoryPath:catPath(id),directFolder:true,storageRootId:'primary',blockId:uid('blk')});await refreshScan();if(currentView.kind==='folder'&&currentView.id===id)await renderFolderView(id);const n=(r?.files||[]).length;toast(n+' Excel dosyası eklendi'+((r?.errors||[]).length?' · Bazı dosyalar eklenemedi':''),n?'success':'error')}catch(e){toast(e.message||'Excel dosyası eklenemedi','error')}
 }
+
+async function vxPageImport(id,index,files){
+ const p=page(id);if(!p||!files.length)return;
+ try{
+   const res=await api.importDroppedFiles(files,v690PageMeta(p,uid('blk')));
+   const books=(res?.files||[]).map(v690AttachmentBlock);
+   if(!books.length)throw Error(res?.errors?.[0]?.error||'Excel dosyası eklenemedi.');
+   p.blocks.splice(Math.max(0,Math.min(index,p.blocks.length)),0,...books);
+   touchPage(p);
+   await refreshScan();
+   if(currentView.kind==='page'&&currentView.id===id)renderPage(id);
+   toast(books.length+' Excel dosyası eklendi',(res?.errors||[]).length?'warn':'ok');
+ }catch(e){toast(e.message||'Excel dosyası eklenemedi','error')}
+}
+function vxPickExcel(done){
+ const input=document.createElement('input');input.type='file';input.accept='.xlsx,.xlsm,.xltx,.xltm,.xls,.xlsb';input.multiple=true;input.hidden=true;
+ const clean=()=>input.remove();
+ input.addEventListener('change',()=>{const files=Array.from(input.files||[]);clean();if(files.length)done(files)},{once:true});
+ input.addEventListener('cancel',clean,{once:true});document.body.append(input);input.click();
+}
+const vxPageRenderBase=renderPage;
+renderPage=function(id){
+ vxPageRenderBase(id);if(currentView.kind!=='page'||currentView.id!==id)return;
+ vxPage();
+ const title=el.content.querySelector('.view-title-row');if(!title)return;
+ const add=document.createElement('button');add.className='tool';add.type='button';add.textContent='＋ Excel';
+ add.addEventListener('click',()=>vxPickExcel(files=>{const p=page(id);if(p)void vxPageImport(id,p.blocks.length,files)}));
+ title.append(add);
+};
 const vxFolderBase=renderFolderView;
 renderFolderView=async function(id){
  await vxFolderBase(id);if(currentView.kind!=='folder'||currentView.id!==id)return;
  const view=el.content.querySelector('.folder-view');if(!view)return;
- const bar=view.querySelector('.folder-toolbar'),add=document.createElement('button');add.className='tool';add.textContent='＋ Excel';add.addEventListener('click',async()=>{
-   const input=document.createElement('input');input.type='file';input.accept='.xlsx,.xlsm,.xltx,.xltm,.xls,.xlsb';input.multiple=true;input.addEventListener('change',()=>void vxFolderImport(id,Array.from(input.files||[])));input.click()
- });bar?.append(add);
+ const bar=view.querySelector('.folder-toolbar'),add=document.createElement('button');add.className='tool';add.textContent='＋ Excel';add.addEventListener('click',()=>vxPickExcel(files=>void vxFolderImport(id,files)));bar?.append(add);
  const prefix=norm(categoryPhysicalRelative(id))+'/',excel=(scan.files||[]).filter(f=>norm(f.relativePath).startsWith(prefix)&&vx?.isExcel(f.name));
  if(!excel.length)return;
  const section=document.createElement('section');section.className='folder-section vx-folder-section';const title=document.createElement('h3');title.textContent='Excel çalışma kitapları';section.append(title);
@@ -2210,7 +2237,7 @@ renderFolderView=async function(id){
 function vxDropFiles(e){return Array.from(e.dataTransfer?.files||[]).filter(f=>vx?.isExcel(f.name))}
 function vxOnlyExcel(e){const a=Array.from(e.dataTransfer?.files||[]);return a.length>0&&a.every(f=>vx?.isExcel(f.name))}
 el.content.addEventListener('dragover',e=>{if(currentView.kind==='folder'&&Array.from(e.dataTransfer?.types||[]).includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy'}},true);
-el.content.addEventListener('drop',e=>{if(currentView.kind==='folder'&&vxOnlyExcel(e)){e.preventDefault();e.stopImmediatePropagation();void vxFolderImport(currentView.id,vxDropFiles(e))}},true);
+el.content.addEventListener('drop',e=>{if(!vxOnlyExcel(e))return;if(currentView.kind==='folder'){e.preventDefault();e.stopImmediatePropagation();void vxFolderImport(currentView.id,vxDropFiles(e))}else if(currentView.kind==='page'&&!blockDragId){const p=page(currentView.id);if(!p)return;e.preventDefault();e.stopImmediatePropagation();el.content.classList.remove('v690-drop-ready');void vxPageImport(p.id,v690DropInsertIndex(p,e.target),vxDropFiles(e))}},true);
 const vxTreeOver=window.v68TreeDragOver,vxTreeDrop=window.v68TreeDrop;
 window.v68TreeDragOver=(e,id)=>{if(!treeDrag&&Array.from(e.dataTransfer?.types||[]).includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy';e.currentTarget.classList.add('drop-target');return}return vxTreeOver(e,id)};
 window.v68TreeDrop=(e,id)=>{if(!treeDrag&&vxOnlyExcel(e)){e.preventDefault();e.stopPropagation();e.currentTarget.classList.remove('drop-target');void vxFolderImport(id,vxDropFiles(e));return}return vxTreeDrop(e,id)};

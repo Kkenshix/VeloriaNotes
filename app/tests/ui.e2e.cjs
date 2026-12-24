@@ -155,13 +155,18 @@ function workbookFixture(label,number) {
     },files.map(([name,bytes])=>({name,bytes:Array.from(bytes)})));
     await open('İkinci');
     await dropExcel('[data-edit="rich"]',[['Stok.xlsx',first],['Fiyat.xlsx',second]]);
-    const inline=win.locator('[data-veloria-inline-file][data-name$=".xlsx"]');
+    const inline=win.locator('[data-vx-attachment]');
     await inline.nth(1).waitFor({timeout:20000});
     assert.equal(await inline.count(),2);
-    const firstBook=inline.filter({has:win.locator('.vx-head strong',{hasText:'Stok.xlsx'})});
-    const secondBook=inline.filter({has:win.locator('.vx-head strong',{hasText:'Fiyat.xlsx'})});
-    await firstBook.locator('td').first().waitFor({timeout:20000});
-    await secondBook.locator('td').first().waitFor({timeout:20000});
+    const firstBook=win.locator('[data-vx-attachment][data-name="Stok.xlsx"]');
+    const secondBook=win.locator('[data-vx-attachment][data-name="Fiyat.xlsx"]');
+    try{
+      await firstBook.locator('td').first().waitFor({timeout:15000});
+      await secondBook.locator('td').first().waitFor({timeout:15000});
+    }catch(e){
+      console.error('EXCEL DIAGNOSTICS',JSON.stringify(await inline.evaluateAll(nodes=>nodes.map(n=>({name:n.dataset.name,path:n.dataset.path,body:n.shadowRoot?.textContent?.slice(-1500),rect:n.getBoundingClientRect().toJSON(),html:n.outerHTML.slice(0,500)})))));
+      throw e;
+    }
     const cell=firstBook.locator('td').first();
     assert.equal(await cell.innerText(),'Renkli başlık');
     const style=await cell.evaluate(n=>{const s=getComputedStyle(n);return {bg:s.backgroundColor,fg:s.color,bold:s.fontWeight,italic:s.fontStyle,align:s.textAlign,span:n.colSpan,border:s.borderBottomColor,wrap:s.whiteSpace}});
@@ -174,7 +179,7 @@ function workbookFixture(label,number) {
     await firstBook.getByRole('button',{name:'Toplam',exact:true}).click();
     await firstBook.locator('td').filter({hasText:'İkinci çalışma sayfası'}).waitFor();
     assert.equal(await secondBook.locator('td').first().innerText(),'İkinci kitap');
-    for(const [book,bytes] of [[firstBook,first],[secondBook,second]])assert.deepEqual(await fs.readFile(await book.getAttribute('data-native-path')),bytes);
+    for(const [book,bytes] of [[firstBook,first],[secondBook,second]])assert.deepEqual(await fs.readFile(await book.getAttribute('data-path')),bytes);
     checks.push('two embedded Excel workbooks, independent sheet tabs, values, formula, merge, font, colors, border, dimensions, original bytes');
     await win.locator('.folder-row .row-main').first().click();
     await dropExcel('.folder-view',[['Klasor.xlsx',first]]);
@@ -187,10 +192,10 @@ function workbookFixture(label,number) {
     await win.locator('.vx-full-host td').filter({hasText:'Renkli başlık'}).waitFor();
     checks.push('Excel file opens in its own Veloria tab');
     await open('İkinci');
-    await win.locator('[data-veloria-inline-file][data-name$=".xlsx"] td').first().waitFor();
+    await win.locator('[data-vx-attachment] td').first().waitFor();
     await closeWindow();await start();await open('İkinci');
-    await win.locator('[data-veloria-inline-file][data-name$=".xlsx"] td').first().waitFor();
-    assert.equal(await win.locator('[data-veloria-inline-file][data-name$=".xlsx"]').count(),2);
+    await win.locator('[data-vx-attachment] td').first().waitFor();
+    assert.equal(await win.locator('[data-vx-attachment]').count(),2);
     checks.push('embedded Excel persists after restarting the app');
 
     assert.deepEqual(errors, []);
