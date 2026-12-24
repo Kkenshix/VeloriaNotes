@@ -167,6 +167,10 @@ function workbookFixture(label,number) {
       console.error('EXCEL DIAGNOSTICS',JSON.stringify(await inline.evaluateAll(nodes=>nodes.map(n=>({name:n.dataset.name,path:n.dataset.path,body:n.shadowRoot?.textContent?.slice(-1500),rect:n.getBoundingClientRect().toJSON(),html:n.outerHTML.slice(0,500)})))));
       throw e;
     }
+    assert.equal(await firstBook.getByRole('button',{name:'Excel’de aç'}).count(),0);
+    assert.equal(await firstBook.locator('.vx-grid').evaluate(n=>getComputedStyle(n).overflow),'visible');
+    assert.equal(await firstBook.locator('.vx-grid').evaluate(n=>getComputedStyle(n).maxHeight),'none');
+    assert.equal(await firstBook.getByRole('button',{name:'↓ Satır'}).count(),0);
     const cell=firstBook.locator('td').first();
     assert.equal(await cell.innerText(),'Renkli başlık');
     const style=await cell.evaluate(n=>{const s=getComputedStyle(n);return {bg:s.backgroundColor,fg:s.color,bold:s.fontWeight,italic:s.fontStyle,align:s.textAlign,span:n.colSpan,border:s.borderBottomColor,wrap:s.whiteSpace}});
@@ -184,9 +188,9 @@ function workbookFixture(label,number) {
     await win.locator('.folder-row .row-main').first().click();
     await dropExcel('.folder-view',[['Klasor.xlsx',first]]);
     const direct=path.join(root,'Genel','Klasor.xlsx');
-    const detail=win.locator('.vx-folder-section details').filter({has:win.locator('summary',{hasText:'Klasor.xlsx'})});
+    const detail=win.locator('.vx-folder-book[data-name="Klasor.xlsx"]');
     await detail.waitFor({timeout:20000});assert.deepEqual(await fs.readFile(direct),first);
-    await detail.locator('summary').click();await detail.locator('td').filter({hasText:'Renkli başlık'}).waitFor();
+    await detail.locator('td').filter({hasText:'Renkli başlık'}).waitFor();
     assert.ok(await win.locator('.file-list').count());checks.push('direct folder Excel drag, unchanged ordinary file list and inline preview');
     await win.locator('.file-row').filter({hasText:'Klasor.xlsx'}).dblclick();
     await win.locator('.vx-full-host td').filter({hasText:'Renkli başlık'}).waitFor();

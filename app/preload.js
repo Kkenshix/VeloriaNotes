@@ -103,6 +103,7 @@ contextBridge.exposeInMainWorld('veloriaDesktop', {
   setGlobalQuickCapture: (enabled) => ipcRenderer.invoke('veloria:set-global-quick', !!enabled),
   listStateBackups: () => ipcRenderer.invoke('veloria:list-state-backups'),
   restoreStateBackup: (id) => ipcRenderer.invoke('veloria:restore-state-backup', id),
+  checkOnlineRelease: () => ipcRenderer.invoke('veloria:check-online-release'),
   chooseUpdatePackage: () => ipcRenderer.invoke('veloria:choose-update-package'),
   listAppBackups: () => ipcRenderer.invoke('veloria:list-app-backups'),
   rollbackApp: (id) => ipcRenderer.invoke('veloria:rollback-app', id),

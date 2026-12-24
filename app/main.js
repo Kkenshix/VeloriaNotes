@@ -27,12 +27,14 @@ function bootstrapDesktopRoot() {
     process.env.OneDriveConsumer ? path.join(process.env.OneDriveConsumer, 'Desktop') : ''
   ].filter(Boolean);
   const desktop = candidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } }) || candidates[0] || home;
-  return path.join(desktop, 'Veloria Dosyalar');
+  return require('./storage-root').migrateDesktopRoot(desktop);
 }
 
-const BOOTSTRAP_ROOT = bootstrapDesktopRoot();
+let BOOTSTRAP_ROOT, bootstrapRootError;
+try { BOOTSTRAP_ROOT = bootstrapDesktopRoot(); } catch (e) { bootstrapRootError=e; }
 const BOOTSTRAP_RECOVERY_MODE = /recovery/i.test(path.basename(process.execPath)) || process.argv.includes('--recovery');
 try {
+  if (bootstrapRootError) throw bootstrapRootError;
   const electronDataName = BOOTSTRAP_RECOVERY_MODE ? 'Electron-Recovery' : 'Electron';
   fs.mkdirSync(path.join(BOOTSTRAP_ROOT, '_Veloria', electronDataName), { recursive: true });
   app.setPath('userData', path.join(BOOTSTRAP_ROOT, '_Veloria', electronDataName));
@@ -59,6 +61,7 @@ let rendererReady = false;
 let quickWindow = null;
 let trashIndexPath = null;
 let appBackupDir = null;
+let releaseChecking=false,pendingReleaseInstaller='',releaseTimer=null;
 const pendingImports = new Map();
 const pendingRendererEvents = [];
 const transferControls = new Map();
@@ -718,7 +721,7 @@ async function exportRecovery() {
     `Aktif dosya klasoru: ${config.currentRoot}`,
     `Eski dosya klasorleri: ${(config.legacyRoots || []).join(' | ') || '-'}`,
     '',
-    'Bu kurtarma paketi not/veri yapisini icerir. Buyuk fiziksel dosyalar kopyalanmadi; yukaridaki Veloria Dosyalar klasorunde kalir.'
+    'Bu kurtarma paketi not/veri yapisini icerir. Buyuk fiziksel dosyalar kopyalanmadi; yukaridaki NotesDosyaları klasorunde kalir.'
   ].join('\r\n');
   await fsp.writeFile(path.join(out, 'KURTARMA_BILGISI.txt'), info, 'utf8');
   shell.openPath(out).catch(() => {});
@@ -984,6 +987,36 @@ async function listAppBackups() {
   return out.sort((a,b)=>b.mtimeMs-a.mtimeMs).slice(0,20);
 }
 
+// Installed Windows copies check GitHub without sending any notes or user data.
+async function checkOnlineRelease(manual=false){
+ if(!app.isPackaged||process.platform!=='win32'||recoveryMode||process.env.VELORIA_DEV_DATA_ROOT)return {disabled:true};
+ if(releaseChecking||pendingReleaseInstaller)return {busy:true};
+ releaseChecking=true;
+ try{
+   const updater=require('./release-updater'),current=require('./package.json').version;
+   const info=await updater.checkRelease(current);
+   if(!info){if(manual)await dialog.showMessageBox(mainWindow,{type:'info',message:'Veloria Notes güncel.',buttons:['Tamam']});return {current:true}}
+   if(!mainWindow||mainWindow.isDestroyed())return {available:true,version:info.version};
+   const answer=await dialog.showMessageBox(mainWindow,{type:'info',title:'Veloria Notes güncellemesi',message:'v'+info.version+' sürümü hazır.',detail:'Güncellemeyi doğrulayarak indirebilir ve notlar kaydedildikten sonra uygulamayı yeniden başlatabilirsiniz.',buttons:['Güncelle','Daha sonra'],defaultId:0,cancelId:1});
+   if(answer.response!==0)return {available:true,version:info.version};
+   mainWindow.setProgressBar(2);
+   let file;
+   try{file=await updater.downloadRelease(info)}finally{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.setProgressBar(-1)}
+   if(!mainWindow||mainWindow.isDestroyed()){await fsp.rm(path.dirname(file),{recursive:true,force:true});return {canceled:true}}
+   const ready=await dialog.showMessageBox(mainWindow,{type:'info',title:'Veloria Notes',message:'Güncelleme indirildi ve doğrulandı.',detail:'Notlar kaydedilecek ve uygulama yeni sürümle yeniden başlatılacak.',buttons:['Şimdi yeniden başlat','Daha sonra'],defaultId:0,cancelId:1});
+   if(ready.response!==0){await fsp.rm(path.dirname(file),{recursive:true,force:true});return {available:true,version:info.version}}
+   pendingReleaseInstaller=file;
+   // Normal close handshake saves pending renderer edits before the installer starts.
+   app.quit();return {installing:true};
+ }catch(e){if(manual&&mainWindow&&!mainWindow.isDestroyed())await dialog.showMessageBox(mainWindow,{type:'error',message:'Güncelleme kontrolü başarısız.',detail:String(e.message||e),buttons:['Tamam']});else console.warn('Veloria release:',e?.message);return {error:String(e.message||e)}}finally{releaseChecking=false}
+}
+function launchVerifiedInstaller(){
+ if(!pendingReleaseInstaller)return;
+ const file=pendingReleaseInstaller;pendingReleaseInstaller='';
+ const quote=s=>"'"+String(s).replace(/'/g,"''")+"'";
+ const command="Wait-Process -Id "+process.pid+" -ErrorAction SilentlyContinue; $p=Start-Process -FilePath "+quote(file)+" -ArgumentList '/S' -Wait -PassThru; if($p.ExitCode -eq 0){Start-Process -FilePath "+quote(process.execPath)+"; Remove-Item -LiteralPath "+quote(file)+" -Force; Remove-Item -LiteralPath "+quote(path.dirname(file))+" -Force -ErrorAction SilentlyContinue}else{Start-Process -FilePath "+quote(process.execPath)+"}";
+ const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(command,'utf16le').toString('base64')],{detached:true,stdio:'ignore',windowsHide:true});child.on('error',e=>console.error('Güncelleme başlatılamadı:',e));child.unref();
+}
 function rendererFileFromUrl(url) {
   try {
     const parsed = new URL(String(url || ''));
@@ -1303,6 +1336,7 @@ function registerIpc() {
 
   handleTrusted('veloria:list-state-backups', async () => listStateBackups());
   handleTrusted('veloria:restore-state-backup', async (_e, id) => restoreStateBackup(String(id || '')));
+  handleTrusted('veloria:check-online-release', async () => checkOnlineRelease(true));
   handleTrusted('veloria:choose-update-package', async () => {
     const pick = await dialog.showOpenDialog(mainWindow, { title: 'Veloria Notes güncelleme ZIP paketini seç', properties: ['openFile'], filters: [{ name: 'Veloria Notes Güncelleme ZIP', extensions: ['zip'] }] });
     if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
@@ -1386,6 +1420,7 @@ if (!gotLock) {
   app.on('open-url', (event, url) => { event.preventDefault(); handleDeepLink(url); });
 
   app.whenReady().then(async () => {
+    if (bootstrapRootError) throw bootstrapRootError;
     await loadConfig();
     await ensureWindowsShellIntegration();
     registerIpc();
@@ -1393,6 +1428,7 @@ if (!gotLock) {
     if (!recoveryMode && !process.env.VELORIA_DEV_DATA_ROOT) { registerGlobalShortcuts(); }
     if (app.isPackaged) try { app.setAsDefaultProtocolClient('veloria'); } catch {}
     parseLaunchArgs(process.argv);
+    if(app.isPackaged&&process.platform==='win32'&&!recoveryMode&&!process.env.VELORIA_DEV_DATA_ROOT){setTimeout(()=>void checkOnlineRelease(),5000).unref();releaseTimer=setInterval(()=>void checkOnlineRelease(),4*60*60*1000);releaseTimer.unref();}
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); else showMainWindow(); });
   }).catch((e) => {
     console.error('Veloria Notes başlatma hatası:', e);
@@ -1401,5 +1437,6 @@ if (!gotLock) {
   });
 
   app.on('before-quit', () => { isQuitting = true; globalShortcut.unregisterAll(); saveConfig().catch(() => {}); });
+  app.on('will-quit',()=>{if(releaseTimer)clearInterval(releaseTimer);launchVerifiedInstaller()});
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 }

@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## 1.3.0 - 2026-12-24
+
+- Tam sayfa Excel görünümü ve ana içerik kaydırması.
+- GitHub sürüm kontrolü, doğrulanmış kurulum ve yeniden başlatma.
+- NotesDosyaları veri kökü ve eski klasör geçişi.
+
 ## 1.2.0 - 2026-12-24
 
 - Yerel Excel önizlemesi, klasöre doğrudan dosya ekleme ve aynı sayfada birden fazla çalışma kitabı.

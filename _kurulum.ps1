@@ -1,6 +1,6 @@
 ﻿$ErrorActionPreference = 'Stop'
 $ElectronVersion = '44.10.0'
-$AppVersion = '1.2.0'
+$AppVersion = '1.3.0'
 $AppName = 'Veloria Notes'
 $Author = 'Kenshix'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -59,7 +59,11 @@ function Get-DesktopCandidates {
 function Get-VeloriaDataRoot {
   $desktop = (Get-DesktopCandidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1)
   if (-not $desktop) { $desktop = Join-Path $env:USERPROFILE 'Desktop' }
-  return (Join-Path $desktop 'Veloria Dosyalar')
+  $newRoot = Join-Path $desktop 'NotesDosyaları'
+  $oldRoot = Join-Path $desktop 'Veloria Dosyalar'
+  # The app safely renames the legacy workspace and updates its stored paths on launch.
+  if ((Test-Path -LiteralPath $oldRoot) -and -not (Test-Path -LiteralPath $newRoot)) { return $oldRoot }
+  return $newRoot
 }
 
 function Prepare-LocalDataRoot {
@@ -173,6 +177,7 @@ try {
   if (-not (Test-Path $Payload)) { throw 'app klasörü bulunamadı. ZIP paketini tamamen çıkartıp tekrar deneyin.' }
   if (-not (Test-Path $UpdaterSource)) { throw 'VELORIA_UPDATE_ENGINE.ps1 bulunamadı.' }
   New-Item -ItemType Directory -Force -Path $TempDir | Out-Null
+  # Do not create a second workspace before the app's migration.
   [void](Prepare-LocalDataRoot)
   Say 'Kurulum başlatılıyor. Mevcut not ve dosyalar korunacaktır.' White
   Stop-VeloriaNotes
