@@ -1,8 +1,14 @@
 name: Build Windows installers
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app/package.json']
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: veloria-windows-release-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: windows-latest
@@ -38,3 +44,23 @@ jobs:
           path: |
             dist/*.exe
             dist/SHA256SUMS.txt
+      - name: Publish validated release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version=(Get-Content -Raw app/package.json | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
+          $tag="v$version"
+          gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -eq 0) { Write-Host "Release already exists: $tag"; exit 0 }
+          $source="dist/Veloria-Notes-Source-$version.zip"
+          git archive --format=zip --output=$source HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Source archive failed' }
+          $assets=@(Get-ChildItem -Path dist/*.exe,dist/*.zip)
+          if (-not (Test-Path "dist/Veloria-Notes-Setup-$version.exe")) { throw 'Missing setup executable' }
+          $assets | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(),$_.Name } | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          $assetPaths=@($assets | ForEach-Object { $_.FullName }) + @('dist/SHA256SUMS.txt')
+          gh release create $tag @assetPaths --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Veloria Notes $version" --notes-file RELEASE_NOTES.md --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Release publish failed' }

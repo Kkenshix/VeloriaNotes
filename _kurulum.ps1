@@ -1,6 +1,6 @@
 ﻿$ErrorActionPreference = 'Stop'
 $ElectronVersion = '44.10.0'
-$AppVersion = '1.1.2'
+$AppVersion = '1.2.0'
 $AppName = 'Veloria Notes'
 $Author = 'Kenshix'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path

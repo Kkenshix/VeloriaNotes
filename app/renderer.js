@@ -6,7 +6,7 @@ if (!api?.isDesktop) {
   return;
 }
 
-const VERSION='V1.1';
+const VERSION='V1.2';
 const editorUtils=window.VeloriaEditor;
 const now=()=>new Date().toISOString();
 const uid=(p='id')=>`${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}`;

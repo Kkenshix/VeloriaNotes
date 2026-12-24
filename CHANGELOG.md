@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## 1.2.0 - 2026-12-24
+
+- Yerel Excel önizlemesi, klasöre doğrudan dosya ekleme ve aynı sayfada birden fazla çalışma kitabı.
+- Hücre biçimleri, çalışma sayfası sekmeleri, orijinal dosya koruması ve harici düzenleme.
+- 27 otomatik ve 35 Electron arayüz testi.
+
 ## 1.1.2 - 2026-10-28
 
 - 1.1.1'deki kelime/satır boşluğu düzeltmeleri korundu; dosya, görsel, tablo ve liste seçimlerinin mevcut pano biçimleri korumaya alındı.

@@ -1,14 +1,11 @@
-Veloria Notes 1.1.2, Ctrl+X ve çok satırlı yapıştırma sonrasında oluşan fazladan kelime/satır boşluklarını düzeltir.
+# Veloria Notes 1.2.0 — Excel desteği
 
-- Kelime kesildiğinde yerinde tek boşluk kalır; iki yandaki boşluklar üst üste binmez.
-- Kesilen metni aynı yere yapıştırmak ayırıcı boşlukları doğru geri ekler.
-- Üç paragrafı kopyalamak veya kesip yapıştırmak satır aralıklarını çoğaltmaz.
-- Dışarıdan gelen HTML/paragraf panosundaki fazladan satır ayırıcıları düzeltilir.
-- Kesme ve boşluk düzeltmesi tek Ctrl+Z / Ctrl+Y adımıdır.
-- Kod girintileri, bilinçli boş satırlar ve işlem yapılan yerin dışındaki boşluklar korunur.
+- Excel dosyalarını klasörlere doğrudan sürükleyerek veya Excel düğmesiyle ekleme.
+- Bir not sayfasında birden fazla bağımsız çalışma kitabı ve çalışma sayfası sekmeleri.
+- XLSX/XLSM/XLTX/XLTM için yerel, salt okunur önizleme: hücre değerleri, kayıtlı formül sonuçları ve formüller, renkler, yazı tipleri, kenarlıklar, birleştirilmiş hücreler ve boyutlar.
+- Dosyayı özgün biçimde koruma; Microsoft Excel ile harici düzenleme. Eski XLS/XLSB dosyaları harici uygulamada açılır.
+- Mevcut not ve liste sistemi korunur. Windows kısa dosya yolu ve içe aktarım dosya adı hataları giderildi.
 
-Doğrulama: 23 otomatik test, 31 gerçek Electron arayüz senaryosu; on kez art arda kes/yapıştır, kelime aralığı, çok satırlı seçim, eski paragraf biçimi, dış HTML panosu ve geri/ileri alma kontrolleri.
+Doğrulama: 27 otomatik test ve 35 Electron arayüz senaryosu. Excel ile piksel düzeyinde birebir görünüm, tüm sayı biçimleri, grafikler, makrolar ve formül yeniden hesaplama desteklenmez.
 
-`Veloria-Notes-Setup-1.1.2.exe` tam Windows kurulumudur. `Veloria-Notes-Source-1.1.2.zip` kaynak kurulumunu içerir. Dosya özetleri `SHA256SUMS.txt` içindedir.
-
-Ayrıntılar: [CHANGELOG.md](https://github.com/Kkenshix/VeloriaNotes/blob/main/CHANGELOG.md).
+Windows 10/11 x64 için tam kurulum: Veloria-Notes-Setup-1.2.0.exe. SHA256SUMS.txt ile dosya bütünlüğü doğrulanabilir.
