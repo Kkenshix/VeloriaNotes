@@ -2219,6 +2219,22 @@ renderPage=function(id){
  add.addEventListener('click',()=>vxPickExcel(files=>{const p=page(id);if(p)void vxPageImport(id,p.blocks.length,files)}));
  title.append(add);
 };
+// Keep file rows alive between the two clicks of a double-click.
+window.v68FileSelect=(e,path,index)=>{
+ const k=norm(path);
+ if(e.ctrlKey||e.metaKey){if(fileSelection.has(k))fileSelection.delete(k);else fileSelection.add(k);fileAnchor=index}
+ else if(e.shiftKey&&fileAnchor!==null){const files=currentFolderPhysical(),a=Math.min(fileAnchor,index),b=Math.max(fileAnchor,index);fileSelection.clear();files.slice(a,b+1).forEach(f=>fileSelection.add(norm(f.nativePath)))}
+ else{fileSelection.clear();fileSelection.add(k);fileAnchor=index}
+ const files=currentFolderPhysical(),selected=files.filter(f=>fileSelection.has(norm(f.nativePath)));
+ for(const node of el.content.querySelectorAll('[data-file-path]'))node.classList.toggle('selected',fileSelection.has(norm(node.dataset.filePath)));
+ const bar=el.content.querySelector('.folder-toolbar');
+ if(bar){
+   bar.querySelector('[onclick="v1ClearFolderSelection()"]')?.remove();
+   bar.querySelector('.v1-selection-count')?.remove();
+   if(selected.length)bar.insertAdjacentHTML('beforeend','<button class="tool" onclick="v1ClearFolderSelection()">Seçimi temizle</button><span class="v1-selection-count">'+selected.length+' seçili</span>');
+ }
+ el.statusDetails.textContent=selected.length?selected.length+' öğe seçili · '+fmtBytes(selected.reduce((n,f)=>n+(f.size||0),0)):files.length+' dosya · '+fmtBytes(files.reduce((n,f)=>n+(f.size||0),0));
+};
 const vxFolderBase=renderFolderView;
 renderFolderView=async function(id){
  await vxFolderBase(id);if(currentView.kind!=='folder'||currentView.id!==id)return;
