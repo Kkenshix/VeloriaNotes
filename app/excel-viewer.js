@@ -62,7 +62,7 @@ function mount(host,file,name,full=false){
  const style=make('style');style.textContent=css;const box=make('div','vx'+(full?' full':''));const head=make('div','vx-head'),tabs=make('div','vx-tabs'),formula=make('div','vx-formula','Hücre seçerek değeri / formülü görebilirsin.'),grid=make('div','vx-grid'),nav=make('div','vx-nav'),message=make('div','vx-msg','Excel yükleniyor…');grid.append(message);
  head.append(make('strong','',name),button('Excel’de aç',async()=>{try{const err=await api.openManagedFile(file);if(err)throw Error(err)}catch(e){message.textContent=e.message;grid.replaceChildren(message)}}),button('Yenile',()=>void load()));
  box.append(head,tabs,formula,grid,nav);root.append(style,box);
- for(const ev of ['dblclick','mousedown','pointerdown','dragstart','keydown','contextmenu'])box.addEventListener(ev,e=>e.stopPropagation());
+ for(const ev of ['click','dblclick','mousedown','pointerdown','dragstart','keydown','contextmenu'])box.addEventListener(ev,e=>e.stopPropagation());
  let book=null,sheet=null,selected=0,offsetR=0,offsetC=0,generation=0;
  const R=120,C=32;
  function draw(){

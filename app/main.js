@@ -345,6 +345,7 @@ async function importDroppedCopy(event, payload = {}) {
   const fileSources = [];
   const directorySources = [];
   const tempFiles = [];
+  const tempDirs = [];
   const seenSourcePaths = new Set();
   const seenBufferHashes = new Set();
   const maxInlineBytes = 64 * 1024 * 1024;
@@ -383,7 +384,9 @@ async function importDroppedCopy(event, payload = {}) {
       totalInlineBytes += buf.length;
       if (totalInlineBytes > maxTotalInlineBytes) throw new Error('Sürüklenen/yapıştırılan bellek dosyaları toplam 128 MB sınırını aşıyor.');
       const original = path.basename(String(item.name || `dosya-${i + 1}`)).replace(/[<>:"/\\|?*\x00-\x1F]/g, '_') || `dosya-${i + 1}`;
-      const tempPath = path.join(tempRoot, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}-${original}`);
+      const tempDir = await fsp.mkdtemp(path.join(tempRoot, 'import-'));
+      tempDirs.push(tempDir);
+      const tempPath = path.join(tempDir, sanitizeSegment(original, `dosya-${i + 1}`));
       await fsp.writeFile(tempPath, buf, { flag: 'wx' });
       tempFiles.push(tempPath);
       fileSources.push(tempPath);
@@ -423,6 +426,7 @@ async function importDroppedCopy(event, payload = {}) {
     });
   } finally {
     await Promise.all(tempFiles.map((f) => fsp.rm(f, { force: true }).catch(() => {})));
+    await Promise.all(tempDirs.map((d) => fsp.rmdir(d).catch(() => {})));
   }
 }
 
